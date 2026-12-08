@@ -188,7 +188,7 @@ versionDesc = "Show version"
 
 find = "find"
 
-findDesc = "find all matching strings within recipe book (supports extended regex)"
+findDesc = "find matching lines in recipes that contain every given regex (supports extended regex)"
 
 --------------------------
 --     Misc             --
