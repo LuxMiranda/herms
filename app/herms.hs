@@ -213,11 +213,11 @@ getServingsAndConv serv convName config = (servings, conv)
       | convName == t Str.imperial = Imperial
       | otherwise = defaultUnit' config
 
-findRecipes :: String -> HermsReader IO ()
-findRecipes rgx = do
+findRecipes :: [String] -> HermsReader IO ()
+findRecipes rgxs = do
   (_, recipeBook) <- ask
-  let matches = findMatches rgx recipeBook
-  liftIO $ mapM_ putStrLn matches
+  let matches = findMatchesRich rgxs recipeBook
+  liftIO $ mapM_ putTextLn matches
 
 view :: [String] -> Int -> String -> HermsReader IO ()
 view targets serv convName = do
@@ -414,7 +414,7 @@ runWithOpts (View targets serving step conversion) =
     else view targets serving conversion
 runWithOpts (Shop targets serving) = shop targets serving
 runWithOpts DataDir = printDataDir
-runWithOpts (Find regexp) = findRecipes regexp
+runWithOpts (Find regexps) = findRecipes regexps
 
 ------------------------------
 ------------ CLI -------------
@@ -438,8 +438,8 @@ data Command
     Remove [String]
   | -- | generates the shopping list for given recipes
     Shop [String] Int
-  | -- | find all matching strings within recipe book (supports extended regex)
-    Find String
+  | -- | find lines matching the given regexes, in recipes that match all of them
+    Find [String]
   | -- | prints the directories of recipe file and config.hs
     DataDir
 
@@ -452,12 +452,12 @@ exportP t = Export <$> severalRecipesP t <*> formatP t
 removeP t = Remove <$> severalRecipesP t
 viewP t = View <$> severalRecipesP t <*> servingP t <*> stepP t <*> conversionP t
 shopP t = Shop <$> severalRecipesP t <*> servingP t
-findP t = Find <$> findRegexP t
+findP t = Find <$> findRegexesP t
 dataDirP _ = pure DataDir
 
--- | @findRegexP@ returns a parser for a regex string
-findRegexP :: Translator -> Parser String
-findRegexP _ = argument str (metavar "regular expression")
+-- | @findRegexesP@ returns a parser for one or more regex strings
+findRegexesP :: Translator -> Parser [String]
+findRegexesP _ = some (argument str (metavar "REGEX..."))
 
 -- | @groupByTagsP is flag for grouping recipes by tags
 groupByTagsP :: Translator -> Parser Bool
