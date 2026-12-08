@@ -1,9 +1,15 @@
-{-# LANGUAGE OverloadedStrings #-}
+module Find
+  ( findMatches,
+    findMatchesRich,
+    highlightMatches,
+    recipeToString,
+  )
+where
 
-module Find (findMatches, recipeToString) where
-
-import RichText (toStr)
-import Text.Regex.TDFA ((=~))
+import Data.List (sortOn)
+import Data.String (fromString)
+import RichText
+import Text.Regex.TDFA (AllMatches (..), MatchLength, MatchOffset, (=~))
 import Types
 
 -- |
@@ -18,13 +24,24 @@ import Types
 --
 --   With a single pattern this behaves exactly like a plain grep. An empty
 --   list of patterns matches nothing.
+--
+--   This is the plain-text version of 'findMatchesRich'.
 findMatches :: [String] -> [Recipe] -> [String]
-findMatches [] = const []
-findMatches rgxs = concatMap zipName
+findMatches rgxs = map (toStr False) . findMatchesRich rgxs
+
+-- |
+--   Same results as 'findMatches', but formatted like @grep --color@: the
+--   recipe name is magenta and every matched part of a line is bold red.
+--   Print with 'putTextLn' so the colours are dropped when stdout is not a
+--   terminal.
+findMatchesRich :: [String] -> [Recipe] -> [RichText]
+findMatchesRich [] = const []
+findMatchesRich rgxs = concatMap richLines
   where
-    zipName r =
-      let name = recipeName r
-       in map (\b -> name ++ ": " ++ b) (findInRecipe rgxs r)
+    richLines r =
+      [ fontColor Magenta (recipeName r) ~~ (": " :: String) ~~ highlightMatches rgxs l
+        | l <- findInRecipe rgxs r
+      ]
 
 -- | The matching lines of one recipe, or nothing if some pattern is absent.
 findInRecipe :: [String] -> Recipe -> [String]
@@ -39,12 +56,43 @@ matches :: String -> String -> Bool
 matches line rgx = line =~ rgx
 
 -- |
+--   `highlightMatches` makes every part of the line that matches any of the
+--   regexes bold red. Overlapping or touching matches are merged into one
+--   highlighted run, and empty matches (such as from @x*@) are ignored. The
+--   plain text of the result is always the original line.
+highlightMatches :: [String] -> String -> RichText
+highlightMatches rgxs line = go 0 (mergeSpans spans)
+  where
+    spans = [sp | rgx <- rgxs, sp@(_, len) <- matchSpans line rgx, len > 0]
+    go :: Int -> [(MatchOffset, MatchLength)] -> RichText
+    go pos [] = fromString (drop pos line)
+    go pos ((off, len) : rest) =
+      slice pos off ~~ highlight (slice off (off + len)) ~~ go (off + len) rest
+    slice from to = take (to - from) (drop from line)
+
+highlight :: String -> RichText
+highlight = bold . fontColor Red
+
+-- | Offset and length of every non-overlapping match of the regex in the line.
+matchSpans :: String -> String -> [(MatchOffset, MatchLength)]
+matchSpans line rgx =
+  getAllMatches (line =~ rgx :: AllMatches [] (MatchOffset, MatchLength))
+
+-- | Sort spans and merge the ones that overlap or touch.
+mergeSpans :: [(Int, Int)] -> [(Int, Int)]
+mergeSpans = go . sortOn fst
+  where
+    go ((o1, l1) : (o2, l2) : rest)
+      | o2 <= o1 + l1 = go ((o1, max (o1 + l1) (o2 + l2) - o1) : rest)
+      | otherwise = (o1, l1) : go ((o2, l2) : rest)
+    go spans = spans
+
+-- |
 --    `recipeToString` returns uncoloured output from RichText.toStr as a pure value.
 --    This is the same text that would be rendered by calling `herms view`.
 recipeToString :: Recipe -> String
 recipeToString = toStr False . flip (showRecipe id) (Just 1)
 
--- had to export toStr from RichText
 -- False is to remove ANSI colour codes
 -- id is for the translator argument of showRecipe,
 --  maybe add functionality for different language searches?

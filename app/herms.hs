@@ -216,8 +216,8 @@ getServingsAndConv serv convName config = (servings, conv)
 findRecipes :: [String] -> HermsReader IO ()
 findRecipes rgxs = do
   (_, recipeBook) <- ask
-  let matches = findMatches rgxs recipeBook
-  liftIO $ mapM_ putStrLn matches
+  let matches = findMatchesRich rgxs recipeBook
+  liftIO $ mapM_ putTextLn matches
 
 view :: [String] -> Int -> String -> HermsReader IO ()
 view targets serv convName = do

@@ -2,6 +2,7 @@ module Find.Tests (tests) where
 
 import Data.List (isInfixOf, isPrefixOf)
 import Find
+import RichText (Color (..), bold, fontColor, toStr)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 import Types
@@ -96,6 +97,7 @@ tests =
         findMatches ["rice", "tofu"] book @?= findMatches ["tofu", "rice"] book,
       testCase "several patterns: same results as one pattern when repeated" $
         findMatches ["platter", "platter"] book @?= findMatches ["platter"] book,
+      highlighting,
       testCase "recipeToString has name and numbered directions" $ do
         let s = recipeToString tofuStirFry
         assertBool "name missing" ("Tofu Stir Fry" `isInfixOf` s)
@@ -103,4 +105,42 @@ tests =
       testCase "recipeToString has no ANSI escape codes" $
         assertBool "found an escape character" $
           '\ESC' `notElem` recipeToString tofuStirFry
+    ]
+
+-- | What 'highlightMatches' should wrap a matched part of a line in.
+hl :: String -> String
+hl = toStr True . bold . fontColor Red
+
+highlighting :: TestTree
+highlighting =
+  testGroup
+    "Highlighting"
+    [ testCase "plain text of a highlighted line is unchanged" $
+        toStr False (highlightMatches ["tofu"] "Fry the tofu until golden")
+          @?= "Fry the tofu until golden",
+      testCase "match is bold red" $
+        toStr True (highlightMatches ["tofu"] "Fry the tofu")
+          @?= "Fry the " ++ hl "tofu",
+      testCase "every occurrence is highlighted" $
+        toStr True (highlightMatches ["tofu"] "tofu and tofu")
+          @?= hl "tofu" ++ " and " ++ hl "tofu",
+      testCase "matches of several patterns are all highlighted" $
+        toStr True (highlightMatches ["tofu", "golden"] "Fry the tofu until golden")
+          @?= "Fry the " ++ hl "tofu" ++ " until " ++ hl "golden",
+      testCase "overlapping matches are merged" $
+        toStr True (highlightMatches ["tof", "ofu"] "tofu!")
+          @?= hl "tofu" ++ "!",
+      testCase "empty matches are ignored" $
+        toStr True (highlightMatches ["x*"] "rice") @?= "rice",
+      testCase "line with no match has no escape codes" $
+        toStr True (highlightMatches ["tofu"] "Serve over rice") @?= "Serve over rice",
+      testCase "result line: magenta name, highlighted match" $
+        map (toStr True) (findMatchesRich ["golden"] book)
+          @?= [ toStr True (fontColor Magenta "Tofu Stir Fry")
+                  ++ ": (2) Fry the tofu until "
+                  ++ hl "golden"
+              ],
+      testCase "plain results equal the rich results without colour" $
+        findMatches ["tofu", "rice"] book
+          @?= map (toStr False) (findMatchesRich ["tofu", "rice"] book)
     ]

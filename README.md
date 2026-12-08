@@ -167,6 +167,10 @@ $ herms find tofu rice
 
 To match either of two words instead, use a single regex: `herms find "tofu|tempeh"`.
 
+In a terminal, recipe names are shown in magenta and the matched text in bold
+red, like `grep --color`. Colours are left out when the output is piped or
+redirected to a file.
+
 
 #### Configuring Herm's and managing recipe files
 
