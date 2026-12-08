@@ -146,6 +146,21 @@ Usage: herms [-v|--version] COMMAND
 ```
 
 
+#### Converting units
+
+`herms view` can show a recipe in another unit system with `--convert`:
+
+```
+$ herms view 2 --convert metric
+```
+
+Add `--save` to also rewrite that recipe in your recipe file in the new units
+(the serving size is kept as it is):
+
+```
+$ herms view 2 --convert metric --save
+```
+
 #### Configuring Herm's and managing recipe files
 
 Herm's stores files in the following locations:

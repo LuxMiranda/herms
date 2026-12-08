@@ -132,6 +132,14 @@ convertMetavar = "CONV_UNIT"
 
 none = "none"
 
+save = "save"
+
+saveDesc = "Save the recipes to file in the units chosen with --convert"
+
+saveNeedsConvert = "Nothing saved: use --save together with --convert metric or --convert imperial"
+
+savedConverted = "Saved with converted units: "
+
 recipeNameMetavar = "RECIPE_NAME"
 
 recipeNameDesc = "index or Recipe name"

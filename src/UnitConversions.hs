@@ -26,6 +26,16 @@ convertRecipeUnits unit recp =
           directions = map convertTemperatureToImperial (directions recp)
         }
 
+-- | @convertRecipesInBook conv names book@ converts the units of every recipe
+--   in @book@ whose name is in @names@, leaving the other recipes untouched and
+--   keeping the order of the book. Used to save a converted recipe to file.
+convertRecipesInBook :: Conversion -> [String] -> [Recipe] -> [Recipe]
+convertRecipesInBook conv names = map convertIfNamed
+  where
+    convertIfNamed r
+      | recipeName r `elem` names = convertRecipeUnits conv r
+      | otherwise = r
+
 convertIngredientToMetric :: Ingredient -> Ingredient
 convertIngredientToMetric ingr =
   case unit ingr of
