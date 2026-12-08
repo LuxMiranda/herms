@@ -141,9 +141,31 @@ Usage: herms [-v|--version] COMMAND
       remove                   remove the particular recipes
       shopping                 generate a shopping list for given recipes
       datadir                  show locations of recipe and config files
-      find                     find all matching strings within recipe book
-                               (supports extended regex)
+      find                     find matching lines in recipes that contain
+                               every given regex (supports extended regex)
 ```
+
+#### Searching recipes
+
+`herms find` works like `grep` over your recipe book. Give it one or more
+regular expressions:
+
+```
+$ herms find seaweed
+Seaweed Platter: * 2 cup seaweed sheets
+Seaweed Platter: (1) Put the seaweed on the platter
+```
+
+With several patterns, only recipes that contain *all* of them are shown
+(anywhere in the recipe, not necessarily on the same line), along with every
+line that matches *any* of them. This is handy for "what can I make with tofu
+and rice?":
+
+```
+$ herms find tofu rice
+```
+
+To match either of two words instead, use a single regex: `herms find "tofu|tempeh"`.
 
 
 #### Configuring Herm's and managing recipe files

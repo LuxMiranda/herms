@@ -49,15 +49,15 @@ tests =
   testGroup
     "Find"
     [ testCase "match in directions" $
-        findMatches "golden" book
+        findMatches ["golden"] book
           @?= ["Tofu Stir Fry: (2) Fry the tofu until golden"],
       testCase "no match returns nothing" $
-        findMatches "chocolate" book @?= [],
+        findMatches ["chocolate"] book @?= [],
       testCase "matches keep recipe order" $
-        findMatches "platter" book
+        findMatches ["platter"] book
           @?= ["Seaweed Platter: (1) Put the seaweed on the platter"],
       testCase "matches across several recipes" $
-        filter (" (" `isInfixOf`) (findMatches "rice" book)
+        filter (" (" `isInfixOf`) (findMatches ["rice"] book)
           @?= [ "Tofu Stir Fry: (3) Serve over rice",
                 "Seaweed Platter: (2) Add rice on the side"
               ],
@@ -65,14 +65,37 @@ tests =
         assertBool "expected an ingredient line for rice" $
           any
             (\l -> "Tofu Stir Fry: * " `isPrefixOf` l && "rice" `isInfixOf` l)
-            (findMatches "rice" book),
+            (findMatches ["rice"] book),
       testCase "search is case sensitive" $
-        findMatches "PRESS" book @?= [],
+        findMatches ["PRESS"] book @?= [],
       testCase "regex anchors work per line" $
-        findMatches "^\\(1\\)" book
+        findMatches ["^\\(1\\)"] book
           @?= [ "Tofu Stir Fry: (1) Press the tofu",
                 "Seaweed Platter: (1) Put the seaweed on the platter"
               ],
+      testCase "no patterns matches nothing" $
+        findMatches [] book @?= [],
+      testCase "several patterns: recipe must contain all of them" $
+        -- Both recipes mention rice, but only the stir fry also has tofu.
+        filter (" (" `isInfixOf`) (findMatches ["tofu", "rice"] book)
+          @?= [ "Tofu Stir Fry: (1) Press the tofu",
+                "Tofu Stir Fry: (2) Fry the tofu until golden",
+                "Tofu Stir Fry: (3) Serve over rice"
+              ],
+      testCase "several patterns: they may match on different lines" $
+        findMatches ["golden", "Serve"] book
+          @?= [ "Tofu Stir Fry: (2) Fry the tofu until golden",
+                "Tofu Stir Fry: (3) Serve over rice"
+              ],
+      testCase "several patterns: one missing pattern excludes the recipe" $
+        findMatches ["seaweed", "tofu"] book @?= [],
+      testCase "several patterns: a line is shown once even if both match" $
+        findMatches ["until", "golden"] book
+          @?= ["Tofu Stir Fry: (2) Fry the tofu until golden"],
+      testCase "several patterns: order of patterns does not matter" $
+        findMatches ["rice", "tofu"] book @?= findMatches ["tofu", "rice"] book,
+      testCase "several patterns: same results as one pattern when repeated" $
+        findMatches ["platter", "platter"] book @?= findMatches ["platter"] book,
       testCase "recipeToString has name and numbered directions" $ do
         let s = recipeToString tofuStirFry
         assertBool "name missing" ("Tofu Stir Fry" `isInfixOf` s)
