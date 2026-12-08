@@ -230,6 +230,23 @@ view targets serv convName = do
         Nothing -> target ~~ t Str.doesNotExist
         Just recp -> showRecipe t (convertRecipeUnits conv recp) servings
 
+-- | @saveConverted targets convName@ rewrites the @targets@ in the recipe
+--   file with their units converted, keeping their place in the book. The
+--   serving size is not changed: only units are converted.
+saveConverted :: [String] -> String -> HermsReader IO ()
+saveConverted targets convName = do
+  (config, recipeBook) <- ask
+  let t = translator config
+  let (_, conv) = getServingsAndConv 0 convName config
+  if conv == None
+    then liftIO $ putStrLn (t Str.saveNeedsConvert)
+    else do
+      -- Resolve every target (name or index) before changing the book.
+      let names = nub $ map recipeName $ mapMaybe (`readRecipeRef` recipeBook) targets
+      unless (null names) $ do
+        replaceRecipeBook (convertRecipesInBook conv names recipeBook)
+        liftIO $ forM_ names $ \name -> putStrLn (t Str.savedConverted ++ name)
+
 viewByStep :: [String] -> Int -> String -> HermsReader IO ()
 viewByStep targets serv convName = do
   (config, recipeBook) <- ask
@@ -408,10 +425,11 @@ runWithOpts (Edit target conversion) = edit target conversion
 runWithOpts (Import target format) = importFile target format
 runWithOpts (Export targets format) = export targets format
 runWithOpts (Remove targets) = remove targets
-runWithOpts (View targets serving step conversion) =
+runWithOpts (View targets serving step conversion save) = do
   if step
     then viewByStep targets serving conversion
     else view targets serving conversion
+  when save $ saveConverted targets conversion
 runWithOpts (Shop targets serving) = shop targets serving
 runWithOpts DataDir = printDataDir
 runWithOpts (Find regexp) = findRecipes regexp
@@ -424,8 +442,9 @@ runWithOpts (Find regexp) = findRecipes regexp
 data Command
   = -- | shows recipes
     List [String] Bool Bool
-  | -- | shows specified recipes with given serving
-    View [String] Int Bool String
+  | -- | shows specified recipes with given serving, optionally saving them
+    --   to file in the converted units
+    View [String] Int Bool String Bool
   | -- | adds the recipe (interactively)
     Add
   | -- | edits the recipe
@@ -450,7 +469,7 @@ editP t = Edit <$> recipeNameP t <*> conversionP t
 importP t = Import <$> fileNameP t <*> formatP t
 exportP t = Export <$> severalRecipesP t <*> formatP t
 removeP t = Remove <$> severalRecipesP t
-viewP t = View <$> severalRecipesP t <*> servingP t <*> stepP t <*> conversionP t
+viewP t = View <$> severalRecipesP t <*> servingP t <*> stepP t <*> conversionP t <*> saveP t
 shopP t = Shop <$> severalRecipesP t <*> servingP t
 findP t = Find <$> findRegexP t
 dataDirP _ = pure DataDir
@@ -511,6 +530,14 @@ formatP t =
         <> showDefault
         <> value "yaml"
         <> metavar (t Str.formatMetavar)
+    )
+
+-- | @saveP@ is the flag for saving viewed recipes in the converted units
+saveP :: Translator -> Parser Bool
+saveP t =
+  switch
+    ( long (t Str.save)
+        <> help (t Str.saveDesc)
     )
 
 stepP :: Translator -> Parser Bool
