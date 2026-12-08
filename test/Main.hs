@@ -1,5 +1,6 @@
 module Main (main) where
 
+import qualified Find.Tests
 import qualified ReadConfig.Tests
 import qualified Test.Tasty as T
 import qualified Types.Tests
@@ -11,7 +12,8 @@ main =
   T.defaultMain $
     T.testGroup
       "Tests"
-      [ ReadConfig.Tests.tests,
+      [ Find.Tests.tests,
+        ReadConfig.Tests.tests,
         Types.Tests.tests,
         Utils.Tests.tests,
         UnitConversions.Tests.test

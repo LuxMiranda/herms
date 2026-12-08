@@ -1,0 +1,83 @@
+module Find.Tests (tests) where
+
+import Data.List (isInfixOf, isPrefixOf)
+import Find
+import Test.Tasty (TestTree, testGroup)
+import Test.Tasty.HUnit (assertBool, testCase, (@?=))
+import Types
+
+-- | A small recipe book used by every test below. Only the directions are
+-- asserted on exactly, because their rendering (@(n) step@) is simple and
+-- stable; ingredient and header lines are checked with 'isInfixOf'.
+tofuStirFry :: Recipe
+tofuStirFry =
+  Recipe
+    { recipeName = "Tofu Stir Fry",
+      description = "A quick weeknight dinner",
+      servingSize = 2,
+      ingredients =
+        [ Ingredient 1 Cup "tofu" "firm",
+          Ingredient 1 Cup "rice" "cooked"
+        ],
+      directions =
+        [ "Press the tofu",
+          "Fry the tofu until golden",
+          "Serve over rice"
+        ],
+      tags = ["dinner"]
+    }
+
+seaweedPlatter :: Recipe
+seaweedPlatter =
+  Recipe
+    { recipeName = "Seaweed Platter",
+      description = "A snack",
+      servingSize = 1,
+      ingredients = [Ingredient 2 Cup "seaweed sheets" ""],
+      directions =
+        [ "Put the seaweed on the platter",
+          "Add rice on the side"
+        ],
+      tags = []
+    }
+
+book :: [Recipe]
+book = [tofuStirFry, seaweedPlatter]
+
+tests :: TestTree
+tests =
+  testGroup
+    "Find"
+    [ testCase "match in directions" $
+        findMatches "golden" book
+          @?= ["Tofu Stir Fry: (2) Fry the tofu until golden"],
+      testCase "no match returns nothing" $
+        findMatches "chocolate" book @?= [],
+      testCase "matches keep recipe order" $
+        findMatches "platter" book
+          @?= ["Seaweed Platter: (1) Put the seaweed on the platter"],
+      testCase "matches across several recipes" $
+        filter (" (" `isInfixOf`) (findMatches "rice" book)
+          @?= [ "Tofu Stir Fry: (3) Serve over rice",
+                "Seaweed Platter: (2) Add rice on the side"
+              ],
+      testCase "match in ingredients" $
+        assertBool "expected an ingredient line for rice" $
+          any
+            (\l -> "Tofu Stir Fry: * " `isPrefixOf` l && "rice" `isInfixOf` l)
+            (findMatches "rice" book),
+      testCase "search is case sensitive" $
+        findMatches "PRESS" book @?= [],
+      testCase "regex anchors work per line" $
+        findMatches "^\\(1\\)" book
+          @?= [ "Tofu Stir Fry: (1) Press the tofu",
+                "Seaweed Platter: (1) Put the seaweed on the platter"
+              ],
+      testCase "recipeToString has name and numbered directions" $ do
+        let s = recipeToString tofuStirFry
+        assertBool "name missing" ("Tofu Stir Fry" `isInfixOf` s)
+        assertBool "step missing" ("(3) Serve over rice" `isInfixOf` s),
+      testCase "recipeToString has no ANSI escape codes" $
+        assertBool "found an escape character" $
+          '\ESC' `notElem` recipeToString tofuStirFry
+    ]

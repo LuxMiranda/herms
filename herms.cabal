@@ -118,7 +118,8 @@ executable herms
 test-suite herms-test
     type: exitcode-stdio-1.0
     main-is: Main.hs
-    other-modules: UnitConversions.Tests
+    other-modules: Find.Tests
+                 , UnitConversions.Tests
                  , ReadConfig.Tests
                  , Instances
                  , Types.Tests
